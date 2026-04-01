@@ -216,7 +216,8 @@ public class WsConnectionManager {
                 properties.getSubscription().getWsConnectTimeoutMs(),
                 shardId,
                 objectMapper,
-                ingestionOrchestrator::onRawMessage
+                ingestionOrchestrator::onRawMessage,
+                reason -> triggerReconnect(shardId, reason)
         );
         if (!connection.connect()) {
             log.warn("ws shard connect failed: shardId={}", shardId);

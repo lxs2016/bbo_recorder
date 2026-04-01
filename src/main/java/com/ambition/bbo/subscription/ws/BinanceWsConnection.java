@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
@@ -25,6 +26,7 @@ public class BinanceWsConnection {
     private final int shardId;
     private final ObjectMapper objectMapper;
     private final Consumer<String> messageConsumer;
+    private final Consumer<String> disconnectConsumer;
     private final AtomicLong commandId = new AtomicLong(1);
 
     private volatile WebSocket webSocket;
@@ -34,13 +36,15 @@ public class BinanceWsConnection {
             int connectTimeoutMs,
             int shardId,
             ObjectMapper objectMapper,
-            Consumer<String> messageConsumer
+            Consumer<String> messageConsumer,
+            Consumer<String> disconnectConsumer
     ) {
         this.wsBaseUrl = wsBaseUrl;
         this.connectTimeoutMs = connectTimeoutMs;
         this.shardId = shardId;
         this.objectMapper = objectMapper;
         this.messageConsumer = messageConsumer;
+        this.disconnectConsumer = disconnectConsumer;
     }
 
     public synchronized boolean connect() {
@@ -52,9 +56,11 @@ public class BinanceWsConnection {
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                     .build();
+            AtomicBoolean disconnectSignaled = new AtomicBoolean(false);
             CompletableFuture<WebSocket> future = client.newWebSocketBuilder()
                     .connectTimeout(Duration.ofMillis(connectTimeoutMs))
-                    .buildAsync(URI.create(normalizedUrl), new SimpleListener(shardId, normalizedUrl, messageConsumer));
+                    .buildAsync(URI.create(normalizedUrl),
+                            new SimpleListener(shardId, normalizedUrl, messageConsumer, disconnectConsumer, disconnectSignaled));
             this.webSocket = future.get(connectTimeoutMs, TimeUnit.MILLISECONDS);
             log.info("ws connected: shardId={}, url={}", shardId, normalizedUrl);
             return true;
@@ -125,11 +131,21 @@ public class BinanceWsConnection {
         private final int shardId;
         private final String wsUrl;
         private final Consumer<String> consumer;
+        private final Consumer<String> disconnectConsumer;
+        private final AtomicBoolean disconnectSignaled;
 
-        private SimpleListener(int shardId, String wsUrl, Consumer<String> consumer) {
+        private SimpleListener(
+                int shardId,
+                String wsUrl,
+                Consumer<String> consumer,
+                Consumer<String> disconnectConsumer,
+                AtomicBoolean disconnectSignaled
+        ) {
             this.shardId = shardId;
             this.wsUrl = wsUrl;
             this.consumer = consumer;
+            this.disconnectConsumer = disconnectConsumer;
+            this.disconnectSignaled = disconnectSignaled;
         }
 
         @Override
@@ -149,13 +165,21 @@ public class BinanceWsConnection {
         @Override
         public java.util.concurrent.CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             log.warn("ws closed: shardId={}, statusCode={}, reason={}", shardId, statusCode, reason);
+            notifyDisconnected("ws closed: statusCode=" + statusCode + ", reason=" + reason);
             return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
         }
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
             log.warn("ws error: shardId={}, reason={}", shardId, error.getMessage());
+            notifyDisconnected("ws error: " + error.getMessage());
             WebSocket.Listener.super.onError(webSocket, error);
+        }
+
+        private void notifyDisconnected(String reason) {
+            if (disconnectConsumer != null && disconnectSignaled.compareAndSet(false, true)) {
+                disconnectConsumer.accept(reason);
+            }
         }
     }
 }
