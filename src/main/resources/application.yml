@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:62080}
 
 spring:
   application:
@@ -22,17 +22,31 @@ bbo:
     rest-base-url: ${BBO_BINANCE_REST_BASE_URL:https://api.binance.com}
     ws-base-url: ${BBO_BINANCE_WS_BASE_URL:wss://stream.binance.com:9443}
   influx:
-    url: ${BBO_INFLUX_URL:http://localhost:8086}
-    token: ${BBO_INFLUX_TOKEN:dev-token}
-    org: ${BBO_INFLUX_ORG:dev-org}
+    url: ${BBO_INFLUX_URL:http://10.3.25.132:8181}
+    token: ${BBO_INFLUX_TOKEN:apiv3_Ld9T_7O8GW_JDuFwXzcvbS4LOAZqXarCZ10r3EpcK0_DbOD011m5fJ7nDQZijd9-YV5--OA7xcqgzi_85GONYA}
+    org: ${BBO_INFLUX_ORG:bbo_org}
     bucket: ${BBO_INFLUX_BUCKET:bbo}
     retention-hours: ${BBO_INFLUX_RETENTION_HOURS:6}
     fail-fast: ${BBO_INFLUX_FAIL_FAST:false}
+    measurement: ${BBO_INFLUX_MEASUREMENT:bbo_ticks}
+    gzip-enabled: ${BBO_INFLUX_GZIP_ENABLED:true}
   ingestion:
     batch-size: ${BBO_INGESTION_BATCH_SIZE:200}
     flush-interval-ms: ${BBO_INGESTION_FLUSH_INTERVAL_MS:20}
+    queue-capacity: ${BBO_INGESTION_QUEUE_CAPACITY:20000}
+    dedup-ttl-ms: ${BBO_INGESTION_DEDUP_TTL_MS:60000}
+    drop-on-overload: ${BBO_INGESTION_DROP_ON_OVERLOAD:true}
+    write-timeout-ms: ${BBO_INGESTION_WRITE_TIMEOUT_MS:2000}
   security:
     enabled: ${BBO_SECURITY_ENABLED:false}
     api-key-header: ${BBO_SECURITY_API_KEY_HEADER:X-API-Key}
     api-key: ${BBO_SECURITY_API_KEY:}
     allowed-ips: ${BBO_SECURITY_ALLOWED_IPS:}
+  subscription:
+    auto-discover-enabled: ${BBO_SUBSCRIPTION_AUTO_DISCOVER_ENABLED:true}
+    discover-interval-minutes: ${BBO_SUBSCRIPTION_DISCOVER_INTERVAL_MINUTES:30}
+    max-streams-per-connection: ${BBO_SUBSCRIPTION_MAX_STREAMS_PER_CONNECTION:512}
+    ws-connect-timeout-ms: ${BBO_SUBSCRIPTION_WS_CONNECT_TIMEOUT_MS:5000}
+    ws-reconnect-base-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_BASE_DELAY_MS:500}
+    ws-reconnect-max-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_MAX_DELAY_MS:10000}
+    ws-max-retries-per-minute: ${BBO_SUBSCRIPTION_WS_MAX_RETRIES_PER_MINUTE:5}

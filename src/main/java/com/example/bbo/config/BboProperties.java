@@ -17,6 +17,7 @@ public class BboProperties {
     private Influx influx = new Influx();
     private Ingestion ingestion = new Ingestion();
     private Security security = new Security();
+    private Subscription subscription = new Subscription();
 
     public Binance getBinance() {
         return binance;
@@ -48,6 +49,14 @@ public class BboProperties {
 
     public void setSecurity(Security security) {
         this.security = security;
+    }
+
+    public Subscription getSubscription() {
+        return subscription;
+    }
+
+    public void setSubscription(Subscription subscription) {
+        this.subscription = subscription;
     }
 
     public static class Binance {
@@ -86,6 +95,9 @@ public class BboProperties {
         @Max(24)
         private int retentionHours = 6;
         private boolean failFast = false;
+        @NotBlank
+        private String measurement = "bbo_ticks";
+        private boolean gzipEnabled = true;
 
         public String getUrl() {
             return url;
@@ -134,6 +146,22 @@ public class BboProperties {
         public void setFailFast(boolean failFast) {
             this.failFast = failFast;
         }
+
+        public String getMeasurement() {
+            return measurement;
+        }
+
+        public void setMeasurement(String measurement) {
+            this.measurement = measurement;
+        }
+
+        public boolean isGzipEnabled() {
+            return gzipEnabled;
+        }
+
+        public void setGzipEnabled(boolean gzipEnabled) {
+            this.gzipEnabled = gzipEnabled;
+        }
     }
 
     public static class Ingestion {
@@ -143,6 +171,16 @@ public class BboProperties {
         @Min(5)
         @Max(5_000)
         private int flushIntervalMs = 20;
+        @Min(100)
+        @Max(1_000_000)
+        private int queueCapacity = 20_000;
+        @Min(1_000)
+        @Max(3_600_000)
+        private int dedupTtlMs = 60_000;
+        private boolean dropOnOverload = true;
+        @Min(50)
+        @Max(60_000)
+        private int writeTimeoutMs = 2_000;
 
         public int getBatchSize() {
             return batchSize;
@@ -158,6 +196,38 @@ public class BboProperties {
 
         public void setFlushIntervalMs(int flushIntervalMs) {
             this.flushIntervalMs = flushIntervalMs;
+        }
+
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = queueCapacity;
+        }
+
+        public int getDedupTtlMs() {
+            return dedupTtlMs;
+        }
+
+        public void setDedupTtlMs(int dedupTtlMs) {
+            this.dedupTtlMs = dedupTtlMs;
+        }
+
+        public boolean isDropOnOverload() {
+            return dropOnOverload;
+        }
+
+        public void setDropOnOverload(boolean dropOnOverload) {
+            this.dropOnOverload = dropOnOverload;
+        }
+
+        public int getWriteTimeoutMs() {
+            return writeTimeoutMs;
+        }
+
+        public void setWriteTimeoutMs(int writeTimeoutMs) {
+            this.writeTimeoutMs = writeTimeoutMs;
         }
     }
 
@@ -198,6 +268,84 @@ public class BboProperties {
 
         public void setAllowedIps(List<String> allowedIps) {
             this.allowedIps = allowedIps;
+        }
+    }
+
+    public static class Subscription {
+        private boolean autoDiscoverEnabled = true;
+        @Min(1)
+        @Max(240)
+        private int discoverIntervalMinutes = 30;
+        @Min(1)
+        @Max(1024)
+        private int maxStreamsPerConnection = 512;
+        @Min(100)
+        @Max(60_000)
+        private int wsConnectTimeoutMs = 5_000;
+        @Min(100)
+        @Max(30_000)
+        private int wsReconnectBaseDelayMs = 500;
+        @Min(200)
+        @Max(120_000)
+        private int wsReconnectMaxDelayMs = 10_000;
+        @Min(1)
+        @Max(60)
+        private int wsMaxRetriesPerMinute = 5;
+
+        public boolean isAutoDiscoverEnabled() {
+            return autoDiscoverEnabled;
+        }
+
+        public void setAutoDiscoverEnabled(boolean autoDiscoverEnabled) {
+            this.autoDiscoverEnabled = autoDiscoverEnabled;
+        }
+
+        public int getDiscoverIntervalMinutes() {
+            return discoverIntervalMinutes;
+        }
+
+        public void setDiscoverIntervalMinutes(int discoverIntervalMinutes) {
+            this.discoverIntervalMinutes = discoverIntervalMinutes;
+        }
+
+        public int getMaxStreamsPerConnection() {
+            return maxStreamsPerConnection;
+        }
+
+        public void setMaxStreamsPerConnection(int maxStreamsPerConnection) {
+            this.maxStreamsPerConnection = maxStreamsPerConnection;
+        }
+
+        public int getWsConnectTimeoutMs() {
+            return wsConnectTimeoutMs;
+        }
+
+        public void setWsConnectTimeoutMs(int wsConnectTimeoutMs) {
+            this.wsConnectTimeoutMs = wsConnectTimeoutMs;
+        }
+
+        public int getWsReconnectBaseDelayMs() {
+            return wsReconnectBaseDelayMs;
+        }
+
+        public void setWsReconnectBaseDelayMs(int wsReconnectBaseDelayMs) {
+            this.wsReconnectBaseDelayMs = wsReconnectBaseDelayMs;
+        }
+
+        public int getWsReconnectMaxDelayMs() {
+            return wsReconnectMaxDelayMs;
+        }
+
+        public void setWsReconnectMaxDelayMs(int wsReconnectMaxDelayMs) {
+            this.wsReconnectMaxDelayMs = wsReconnectMaxDelayMs;
+        }
+
+        public int getWsMaxRetriesPerMinute() {
+            return wsMaxRetriesPerMinute;
+        }
+
+        public void setWsMaxRetriesPerMinute(int wsMaxRetriesPerMinute) {
+            this.wsMaxRetriesPerMinute = wsMaxRetriesPerMinute;
         }
     }
 }
