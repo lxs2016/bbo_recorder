@@ -59,6 +59,8 @@ public class BboBatchBuffer {
             boolean offered = queue.offer(tick);
             if (!offered) {
                 droppedCount.increment();
+                log.warn("bbo queue full, tick dropped: symbol={}, updateId={}, queueCapacity={}",
+                        tick.symbol(), tick.updateId(), queue.size());
                 return false;
             }
         } else {
@@ -77,11 +79,13 @@ public class BboBatchBuffer {
     }
 
     public synchronized void flush(String reason) {
+        int beforeDepth = queue.size();
         List<BboTick> batch = new ArrayList<>(batchSize);
         queue.drainTo(batch, batchSize);
         if (!batch.isEmpty()) {
             batchSizeSummary.record(batch.size());
-            log.info("flush bbo batch: batchSize={}, flushReason={}", batch.size(), reason);
+            log.info("flush bbo batch: batchSize={}, flushReason={}, queueDepthBefore={}, queueDepthAfter={}",
+                    batch.size(), reason, beforeDepth, queue.size());
             flushConsumer.accept(batch);
         }
     }

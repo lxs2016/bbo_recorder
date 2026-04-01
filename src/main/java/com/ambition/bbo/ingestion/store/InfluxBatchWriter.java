@@ -39,18 +39,23 @@ public class InfluxBatchWriter {
         if (ticks == null || ticks.isEmpty()) {
             return true;
         }
+        BboTick firstTick = ticks.get(0);
+        BboTick last = ticks.get(ticks.size() - 1);
         long start = System.nanoTime();
         try {
             List<Point> points = ticks.stream().map(pointMapper::map).toList();
             writeApi.writePoints(points);
-            log.info("influx batch write success: batchSize={}", ticks.size());
+            log.info("influx batch write success: batchSize={}, firstSymbol={}, firstUpdateId={}, lastSymbol={}, lastUpdateId={}",
+                    ticks.size(), firstTick.symbol(), firstTick.updateId(), last.symbol(), last.updateId());
             return true;
-        } catch (Exception first) {
+        } catch (Exception firstEx) {
+            log.warn("influx batch write first attempt failed: batchSize={}, reason={}", ticks.size(), firstEx.getMessage());
             try {
                 Thread.sleep(50L);
                 List<Point> points = ticks.stream().map(pointMapper::map).toList();
                 writeApi.writePoints(points);
-                log.info("influx batch write success after retry: batchSize={}", ticks.size());
+                log.info("influx batch write success after retry: batchSize={}, firstSymbol={}, firstUpdateId={}, lastSymbol={}, lastUpdateId={}",
+                        ticks.size(), firstTick.symbol(), firstTick.updateId(), last.symbol(), last.updateId());
                 return true;
             } catch (Exception second) {
                 writeFailCount.increment();

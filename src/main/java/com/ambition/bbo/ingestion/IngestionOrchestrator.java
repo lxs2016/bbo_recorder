@@ -10,6 +10,8 @@ import com.ambition.bbo.ingestion.transform.BboTickMapper;
 import com.ambition.bbo.ingestion.validate.EventValidator;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -18,6 +20,8 @@ import java.util.Optional;
 
 @Component
 public class IngestionOrchestrator {
+
+    private static final Logger log = LoggerFactory.getLogger(IngestionOrchestrator.class);
 
     private final BookTickerDecoder decoder;
     private final EventValidator validator;
@@ -58,17 +62,20 @@ public class IngestionOrchestrator {
 
     public void onRawMessage(String message) {
         if (isCommandResponse(message)) {
+            log.debug("ingestion command response ignored");
             return;
         }
         receivedCount.increment();
         Optional<BookTickerEvent> decoded = decoder.decode(message);
         if (decoded.isEmpty()) {
             invalidCount.increment();
+            log.warn("ingestion decode failed: messageLength={}", message == null ? 0 : message.length());
             return;
         }
         BookTickerEvent event = decoded.get();
         if (!validator.isValid(event)) {
             invalidCount.increment();
+            log.warn("ingestion validation failed: symbol={}, updateId={}", event.symbol(), event.updateId());
             return;
         }
         validCount.increment();
@@ -76,9 +83,13 @@ public class IngestionOrchestrator {
         BboTick tick = tickMapper.toTick(event);
         if (deduplicator.isDuplicate(tick)) {
             duplicateCount.increment();
+            log.debug("ingestion duplicate dropped: symbol={}, updateId={}", tick.symbol(), tick.updateId());
             return;
         }
-        buffer.add(tick);
+        boolean queued = buffer.add(tick);
+        if (!queued) {
+            log.warn("ingestion queue add failed: symbol={}, updateId={}", tick.symbol(), tick.updateId());
+        }
     }
 
     public void flushNow() {

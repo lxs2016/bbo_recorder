@@ -300,6 +300,12 @@ public class BboProperties {
         @Min(1)
         @Max(60)
         private int wsMaxRetriesPerMinute = 5;
+        @Min(1)
+        @Max(512)
+        private int wsCommandBatchSize = 100;
+        @Min(0)
+        @Max(5_000)
+        private int wsCommandIntervalMs = 200;
 
         public boolean isAutoDiscoverEnabled() {
             return autoDiscoverEnabled;
@@ -355,6 +361,22 @@ public class BboProperties {
 
         public void setWsMaxRetriesPerMinute(int wsMaxRetriesPerMinute) {
             this.wsMaxRetriesPerMinute = wsMaxRetriesPerMinute;
+        }
+
+        public int getWsCommandBatchSize() {
+            return wsCommandBatchSize;
+        }
+
+        public void setWsCommandBatchSize(int wsCommandBatchSize) {
+            this.wsCommandBatchSize = wsCommandBatchSize;
+        }
+
+        public int getWsCommandIntervalMs() {
+            return wsCommandIntervalMs;
+        }
+
+        public void setWsCommandIntervalMs(int wsCommandIntervalMs) {
+            this.wsCommandIntervalMs = wsCommandIntervalMs;
         }
     }
 

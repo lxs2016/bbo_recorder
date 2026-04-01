@@ -22,15 +22,23 @@ public class BinanceWsConnection {
 
     private final String wsBaseUrl;
     private final int connectTimeoutMs;
+    private final int shardId;
     private final ObjectMapper objectMapper;
     private final Consumer<String> messageConsumer;
     private final AtomicLong commandId = new AtomicLong(1);
 
     private volatile WebSocket webSocket;
 
-    public BinanceWsConnection(String wsBaseUrl, int connectTimeoutMs, ObjectMapper objectMapper, Consumer<String> messageConsumer) {
+    public BinanceWsConnection(
+            String wsBaseUrl,
+            int connectTimeoutMs,
+            int shardId,
+            ObjectMapper objectMapper,
+            Consumer<String> messageConsumer
+    ) {
         this.wsBaseUrl = wsBaseUrl;
         this.connectTimeoutMs = connectTimeoutMs;
+        this.shardId = shardId;
         this.objectMapper = objectMapper;
         this.messageConsumer = messageConsumer;
     }
@@ -40,16 +48,18 @@ public class BinanceWsConnection {
             return true;
         }
         try {
+            String normalizedUrl = normalizeWsUrl(wsBaseUrl);
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                     .build();
             CompletableFuture<WebSocket> future = client.newWebSocketBuilder()
                     .connectTimeout(Duration.ofMillis(connectTimeoutMs))
-                    .buildAsync(URI.create(normalizeWsUrl(wsBaseUrl)), new SimpleListener(messageConsumer));
+                    .buildAsync(URI.create(normalizedUrl), new SimpleListener(shardId, normalizedUrl, messageConsumer));
             this.webSocket = future.get(connectTimeoutMs, TimeUnit.MILLISECONDS);
+            log.info("ws connected: shardId={}, url={}", shardId, normalizedUrl);
             return true;
         } catch (Exception ex) {
-            log.warn("ws connect failed: {}", ex.getMessage());
+            log.warn("ws connect failed: shardId={}, reason={}", shardId, ex.getMessage());
             return false;
         }
     }
@@ -70,6 +80,7 @@ public class BinanceWsConnection {
         if (webSocket != null) {
             webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "shutdown");
             webSocket = null;
+            log.info("ws close requested: shardId={}", shardId);
         }
     }
 
@@ -82,15 +93,18 @@ public class BinanceWsConnection {
             return false;
         }
         try {
+            long id = commandId.getAndIncrement();
             String payload = objectMapper.writeValueAsString(Map.of(
                     "method", method,
                     "params", params,
-                    "id", commandId.getAndIncrement()
+                    "id", id
             ));
             webSocket.sendText(payload, true).join();
+            log.info("ws command sent: shardId={}, method={}, paramsCount={}, id={}",
+                    shardId, method, params.size(), id);
             return true;
         } catch (Exception ex) {
-            log.warn("ws command failed method={}, reason={}", method, ex.getMessage());
+            log.warn("ws command failed: shardId={}, method={}, reason={}", shardId, method, ex.getMessage());
             return false;
         }
     }
@@ -108,10 +122,20 @@ public class BinanceWsConnection {
     }
 
     private static class SimpleListener implements WebSocket.Listener {
+        private final int shardId;
+        private final String wsUrl;
         private final Consumer<String> consumer;
 
-        private SimpleListener(Consumer<String> consumer) {
+        private SimpleListener(int shardId, String wsUrl, Consumer<String> consumer) {
+            this.shardId = shardId;
+            this.wsUrl = wsUrl;
             this.consumer = consumer;
+        }
+
+        @Override
+        public void onOpen(WebSocket webSocket) {
+            log.info("ws open: shardId={}, url={}", shardId, wsUrl);
+            WebSocket.Listener.super.onOpen(webSocket);
         }
 
         @Override
@@ -120,6 +144,18 @@ public class BinanceWsConnection {
                 consumer.accept(data.toString());
             }
             return WebSocket.Listener.super.onText(webSocket, data, last);
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+            log.warn("ws closed: shardId={}, statusCode={}, reason={}", shardId, statusCode, reason);
+            return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
+        }
+
+        @Override
+        public void onError(WebSocket webSocket, Throwable error) {
+            log.warn("ws error: shardId={}, reason={}", shardId, error.getMessage());
+            WebSocket.Listener.super.onError(webSocket, error);
         }
     }
 }

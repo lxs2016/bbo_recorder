@@ -57,10 +57,12 @@ public class ReconnectCoordinator {
 
     private void tryReconnect(int shardId) {
         try {
+            int currentAttempt = attempts.getOrDefault(shardId, 0);
             wsConnectionManager.reconnectShard(shardId);
             attempts.put(shardId, 0);
-            log.info("reconnect succeeded: shardId={}", shardId);
+            log.info("reconnect succeeded: shardId={}, attempt={}", shardId, currentAttempt);
         } catch (Exception ex) {
+            log.warn("reconnect failed: shardId={}, reason={}", shardId, ex.getMessage());
             onShardFailure(shardId, "reconnect exception: " + ex.getMessage());
         }
     }

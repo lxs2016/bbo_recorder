@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,27 +50,49 @@ public class WsConnectionManager {
     }
 
     public synchronized List<String> subscribeSymbols(List<String> symbols) {
+        log.info("ws subscribe requested: symbolsCount={}", symbols == null ? 0 : symbols.size());
         List<String> accepted = new ArrayList<>();
+        Map<Integer, List<String>> byShard = new HashMap<>();
         for (String symbol : symbols) {
             int shardId = symbolShards.computeIfAbsent(symbol, key ->
                     shardPlanner.selectShard(shardSymbols, properties.getSubscription().getMaxStreamsPerConnection()));
             shardSymbols.computeIfAbsent(shardId, ignored -> ConcurrentHashMap.newKeySet());
-            BinanceWsConnection connection = connections.computeIfAbsent(shardId, this::newConnection);
-            boolean ok = connection.subscribeSymbols(List.of(symbol));
-            if (ok) {
-                shardSymbols.get(shardId).add(symbol);
-                registry.markConnected(symbol, shardId);
-                accepted.add(symbol);
-                continue;
-            }
-            registry.markFailed(symbol, "subscribe command failed");
-            triggerReconnect(shardId, "subscribe command failed");
+            byShard.computeIfAbsent(shardId, ignored -> new ArrayList<>()).add(symbol);
         }
+
+        for (Map.Entry<Integer, List<String>> entry : byShard.entrySet()) {
+            int shardId = entry.getKey();
+            List<String> shardList = entry.getValue();
+            BinanceWsConnection connection = connections.computeIfAbsent(shardId, this::newConnection);
+            List<List<String>> batches = partition(shardList, properties.getSubscription().getWsCommandBatchSize());
+            for (int i = 0; i < batches.size(); i++) {
+                List<String> batch = batches.get(i);
+                boolean ok = connection.subscribeSymbols(batch);
+                if (ok) {
+                    for (String symbol : batch) {
+                        shardSymbols.get(shardId).add(symbol);
+                        registry.markConnected(symbol, shardId);
+                    }
+                    accepted.addAll(batch);
+                } else {
+                    for (String symbol : batch) {
+                        registry.markFailed(symbol, "subscribe command failed");
+                    }
+                    log.warn("ws subscribe batch failed: shardId={}, batchSize={}", shardId, batch.size());
+                    triggerReconnect(shardId, "subscribe command failed");
+                    break;
+                }
+                throttleBetweenBatches(i, batches.size());
+            }
+        }
+        log.info("ws subscribe completed: requested={}, accepted={}", symbols.size(), accepted.size());
         return accepted;
     }
 
     public synchronized List<String> unsubscribeSymbols(List<String> symbols) {
+        log.info("ws unsubscribe requested: symbolsCount={}", symbols == null ? 0 : symbols.size());
         List<String> accepted = new ArrayList<>();
+        Map<Integer, List<String>> byShard = new HashMap<>();
         for (String symbol : symbols) {
             Integer shardId = symbolShards.get(symbol);
             if (shardId == null) {
@@ -77,28 +100,45 @@ public class WsConnectionManager {
                 accepted.add(symbol);
                 continue;
             }
-
-            BinanceWsConnection connection = connections.get(shardId);
-            boolean ok = connection == null || connection.unsubscribeSymbols(List.of(symbol));
-            if (ok) {
-                Set<String> symbolsInShard = shardSymbols.get(shardId);
-                if (symbolsInShard != null) {
-                    symbolsInShard.remove(symbol);
-                }
-                symbolShards.remove(symbol);
-                registry.markUnsubscribed(symbol);
-                accepted.add(symbol);
-                continue;
-            }
-
-            registry.markFailed(symbol, "unsubscribe command failed");
-            triggerReconnect(shardId, "unsubscribe command failed");
+            byShard.computeIfAbsent(shardId, ignored -> new ArrayList<>()).add(symbol);
         }
+
+        for (Map.Entry<Integer, List<String>> entry : byShard.entrySet()) {
+            int shardId = entry.getKey();
+            List<String> shardList = entry.getValue();
+            BinanceWsConnection connection = connections.get(shardId);
+            List<List<String>> batches = partition(shardList, properties.getSubscription().getWsCommandBatchSize());
+            for (int i = 0; i < batches.size(); i++) {
+                List<String> batch = batches.get(i);
+                boolean ok = connection == null || connection.unsubscribeSymbols(batch);
+                if (ok) {
+                    Set<String> symbolsInShard = shardSymbols.get(shardId);
+                    for (String symbol : batch) {
+                        if (symbolsInShard != null) {
+                            symbolsInShard.remove(symbol);
+                        }
+                        symbolShards.remove(symbol);
+                        registry.markUnsubscribed(symbol);
+                    }
+                    accepted.addAll(batch);
+                } else {
+                    for (String symbol : batch) {
+                        registry.markFailed(symbol, "unsubscribe command failed");
+                    }
+                    log.warn("ws unsubscribe batch failed: shardId={}, batchSize={}", shardId, batch.size());
+                    triggerReconnect(shardId, "unsubscribe command failed");
+                    break;
+                }
+                throttleBetweenBatches(i, batches.size());
+            }
+        }
+        log.info("ws unsubscribe completed: requested={}, accepted={}", symbols.size(), accepted.size());
         return accepted;
     }
 
     public synchronized void reconnectShard(int shardId) {
         Set<String> symbols = shardSymbols.getOrDefault(shardId, Set.of());
+        log.info("ws reconnect start: shardId={}, symbolsCount={}", shardId, symbols.size());
         BinanceWsConnection old = connections.remove(shardId);
         if (old != null) {
             old.close();
@@ -115,6 +155,7 @@ public class WsConnectionManager {
             for (String symbol : symbols) {
                 registry.markFailed(symbol, "reconnect replay failed");
             }
+            log.warn("ws reconnect replay failed: shardId={}, symbolsCount={}", shardId, symbols.size());
             triggerReconnect(shardId, "reconnect replay failed");
             return;
         }
@@ -122,6 +163,7 @@ public class WsConnectionManager {
         for (String symbol : symbols) {
             registry.markConnected(symbol, shardId);
         }
+        log.info("ws reconnect finished: shardId={}, symbolsCount={}", shardId, symbols.size());
     }
 
     public synchronized boolean listRemoteSubscriptions(int shardId) {
@@ -134,9 +176,11 @@ public class WsConnectionManager {
     }
 
     private BinanceWsConnection newConnection(int shardId) {
+        log.info("ws connection creating: shardId={}", shardId);
         BinanceWsConnection connection = new BinanceWsConnection(
                 properties.getBinance().getWsBaseUrl(),
                 properties.getSubscription().getWsConnectTimeoutMs(),
+                shardId,
                 objectMapper,
                 ingestionOrchestrator::onRawMessage
         );
@@ -150,7 +194,28 @@ public class WsConnectionManager {
     private void triggerReconnect(int shardId, String reason) {
         ReconnectCoordinator coordinator = reconnectCoordinator;
         if (coordinator != null) {
+            log.warn("ws reconnect trigger: shardId={}, reason={}", shardId, reason);
             coordinator.onShardFailure(shardId, reason);
+        }
+    }
+
+    private List<List<String>> partition(List<String> symbols, int batchSize) {
+        List<List<String>> partitions = new ArrayList<>();
+        for (int i = 0; i < symbols.size(); i += batchSize) {
+            partitions.add(symbols.subList(i, Math.min(i + batchSize, symbols.size())));
+        }
+        return partitions;
+    }
+
+    private void throttleBetweenBatches(int index, int total) {
+        int intervalMs = properties.getSubscription().getWsCommandIntervalMs();
+        if (intervalMs <= 0 || index >= total - 1) {
+            return;
+        }
+        try {
+            Thread.sleep(intervalMs);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         }
     }
 }
