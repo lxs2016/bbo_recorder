@@ -56,13 +56,17 @@ public class WsConnectionManager {
         Map<Integer, List<String>> byShard = new HashMap<>();
         synchronized (stateLock) {
             for (String symbol : symbols) {
-                int shardId = symbolShards.computeIfAbsent(symbol, key ->
-                        shardPlanner.selectShard(shardSymbols, properties.getSubscription().getMaxStreamsPerConnection()));
-                shardSymbols.computeIfAbsent(shardId, ignored -> ConcurrentHashMap.newKeySet());
+                Integer existingShard = symbolShards.get(symbol);
+                if (existingShard != null) {
+                    byShard.computeIfAbsent(existingShard, ignored -> new ArrayList<>()).add(symbol);
+                    continue;
+                }
+                int shardId = shardPlanner.selectShard(shardSymbols, properties.getSubscription().getMaxStreamsPerConnection());
+                shardSymbols.computeIfAbsent(shardId, ignored -> ConcurrentHashMap.newKeySet()).add(symbol);
+                symbolShards.put(symbol, shardId);
                 byShard.computeIfAbsent(shardId, ignored -> new ArrayList<>()).add(symbol);
             }
         }
-
         for (Map.Entry<Integer, List<String>> entry : byShard.entrySet()) {
             int shardId = entry.getKey();
             List<String> shardList = entry.getValue();
@@ -86,6 +90,11 @@ public class WsConnectionManager {
                     synchronized (stateLock) {
                         for (String symbol : batch) {
                             registry.markFailed(symbol, "subscribe command failed");
+                            Set<String> symbolsInShard = shardSymbols.get(shardId);
+                            if (symbolsInShard != null) {
+                                symbolsInShard.remove(symbol);
+                            }
+                            symbolShards.remove(symbol);
                         }
                     }
                     log.warn("ws subscribe batch failed: shardId={}, batchSize={}", shardId, batch.size());
@@ -177,16 +186,21 @@ public class WsConnectionManager {
             return;
         }
 
-        boolean ok = fresh.subscribeSymbols(List.copyOf(symbols));
-        if (!ok) {
-            synchronized (stateLock) {
-                for (String symbol : symbols) {
-                    registry.markFailed(symbol, "reconnect replay failed");
+        List<List<String>> batches = partition(List.copyOf(symbols), properties.getSubscription().getWsCommandBatchSize());
+        for (int i = 0; i < batches.size(); i++) {
+            List<String> batch = batches.get(i);
+            boolean ok = fresh.subscribeSymbols(batch);
+            if (!ok) {
+                synchronized (stateLock) {
+                    for (String symbol : symbols) {
+                        registry.markFailed(symbol, "reconnect replay failed");
+                    }
                 }
+                log.warn("ws reconnect replay failed: shardId={}, symbolsCount={}", shardId, symbols.size());
+                triggerReconnect(shardId, "reconnect replay failed");
+                return;
             }
-            log.warn("ws reconnect replay failed: shardId={}, symbolsCount={}", shardId, symbols.size());
-            triggerReconnect(shardId, "reconnect replay failed");
-            return;
+            throttleBetweenBatches(i, batches.size());
         }
 
         synchronized (stateLock) {
@@ -253,4 +267,5 @@ public class WsConnectionManager {
             Thread.currentThread().interrupt();
         }
     }
+
 }
