@@ -9,9 +9,10 @@ import org.springframework.stereotype.Component;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
-import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +27,7 @@ public class ReconnectCoordinator {
     private final Counter reconnectCounter;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final Map<Integer, Integer> attempts = new ConcurrentHashMap<>();
-    private final Map<Integer, ArrayDeque<Long>> retryWindows = new ConcurrentHashMap<>();
+    private final Map<Integer, Deque<Long>> retryWindows = new ConcurrentHashMap<>();
 
     public ReconnectCoordinator(
             WsConnectionManager wsConnectionManager,
@@ -68,7 +69,7 @@ public class ReconnectCoordinator {
     }
 
     private boolean allowRetry(int shardId) {
-        ArrayDeque<Long> timestamps = retryWindows.computeIfAbsent(shardId, ignored -> new ArrayDeque<>());
+        Deque<Long> timestamps = retryWindows.computeIfAbsent(shardId, ignored -> new ConcurrentLinkedDeque<>());
         long now = Instant.now().toEpochMilli();
         while (!timestamps.isEmpty() && now - timestamps.peekFirst() > 60_000) {
             timestamps.pollFirst();
