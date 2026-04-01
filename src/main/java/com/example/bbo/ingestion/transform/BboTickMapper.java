@@ -10,7 +10,7 @@ import java.time.Instant;
 public class BboTickMapper {
 
     public BboTick toTick(BookTickerEvent event) {
-        long receivedTimeNs = Instant.now().toEpochMilli() * 1_000_000L;
+        long receivedTimeMs = Instant.now().toEpochMilli();
         return new BboTick(
                 event.symbol(),
                 event.bidPrice(),
@@ -18,8 +18,7 @@ public class BboTickMapper {
                 event.askPrice(),
                 event.askQty(),
                 event.updateId(),
-                event.binanceEventTimeMs(),
-                receivedTimeNs
+                receivedTimeMs
         );
     }
 }

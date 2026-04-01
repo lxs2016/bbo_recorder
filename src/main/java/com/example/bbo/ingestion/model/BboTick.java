@@ -7,7 +7,6 @@ public record BboTick(
         double askPrice,
         double askQty,
         long updateId,
-        long binanceTimeMs,
-        long receivedTimeNs
+        long receivedTimeMs
 ) {
 }

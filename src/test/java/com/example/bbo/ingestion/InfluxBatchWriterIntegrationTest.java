@@ -28,7 +28,7 @@ class InfluxBatchWriterIntegrationTest {
         InfluxBatchWriter writer = new InfluxBatchWriter(client, mapper, new SimpleMeterRegistry());
 
         boolean success = writer.writeBatch(List.of(
-                new BboTick("BTCUSDT", 1, 1, 2, 1, 1, 1000, 1000)
+                new BboTick("BTCUSDT", 1, 1, 2, 1, 1, 1000)
         ));
         assertTrue(success);
     }

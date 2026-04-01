@@ -15,7 +15,7 @@ class UpdateIdDeduplicatorTest {
         properties.getIngestion().setDedupTtlMs(60_000);
         UpdateIdDeduplicator deduplicator = new UpdateIdDeduplicator(properties);
 
-        BboTick tick = new BboTick("BTCUSDT", 1, 1, 1.1, 1, 100, 1_000, 1_000_000);
+        BboTick tick = new BboTick("BTCUSDT", 1, 1, 1.1, 1, 100, 1_000);
         assertFalse(deduplicator.isDuplicate(tick));
         assertTrue(deduplicator.isDuplicate(tick));
     }

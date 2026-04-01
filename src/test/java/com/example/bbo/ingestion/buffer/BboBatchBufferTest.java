@@ -23,8 +23,8 @@ class BboBatchBufferTest {
         List<List<BboTick>> flushed = new ArrayList<>();
         buffer.setFlushConsumer(batch -> flushed.add(List.copyOf(batch)));
 
-        buffer.add(new BboTick("BTCUSDT", 1, 1, 2, 1, 1, 1, 1));
-        buffer.add(new BboTick("ETHUSDT", 1, 1, 2, 1, 2, 1, 1));
+        buffer.add(new BboTick("BTCUSDT", 1, 1, 2, 1, 1, 1));
+        buffer.add(new BboTick("ETHUSDT", 1, 1, 2, 1, 2, 1));
 
         assertEquals(1, flushed.size());
         assertEquals(2, flushed.getFirst().size());

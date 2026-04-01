@@ -25,8 +25,8 @@ Payload sample:
 Query `bbo_ticks` and confirm fields:
 
 - `symbol` tag exists
-- fields include `bid_price,bid_qty,ask_price,ask_qty,update_id,binance_time,received_time`
-- timestamps are persisted in ns precision
+- fields include `bid_price,bid_qty,ask_price,ask_qty,update_id,received_time`
+- timestamps are persisted in ms precision
 
 ## 4) Verify dedup behavior
 

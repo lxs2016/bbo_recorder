@@ -1,6 +1,7 @@
 package com.example.bbo.common;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.example.bbo.query.QueryTimeoutException;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,5 +51,29 @@ public class GlobalExceptionHandler {
 
     private String currentTraceId() {
         return MDC.get(TraceIdFilter.TRACE_ID);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleBadRequest(
+            IllegalArgumentException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest().body(new ApiErrorResponse(
+                "BAD_REQUEST",
+                ex.getMessage(),
+                currentTraceId()
+        ));
+    }
+
+    @ExceptionHandler(QueryTimeoutException.class)
+    public ResponseEntity<ApiErrorResponse> handleQueryTimeout(
+            QueryTimeoutException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).body(new ApiErrorResponse(
+                "QUERY_TIMEOUT",
+                ex.getMessage(),
+                currentTraceId()
+        ));
     }
 }

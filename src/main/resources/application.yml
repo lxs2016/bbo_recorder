@@ -50,3 +50,13 @@ bbo:
     ws-reconnect-base-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_BASE_DELAY_MS:500}
     ws-reconnect-max-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_MAX_DELAY_MS:10000}
     ws-max-retries-per-minute: ${BBO_SUBSCRIPTION_WS_MAX_RETRIES_PER_MINUTE:5}
+  query:
+    default-window-ms: ${BBO_QUERY_DEFAULT_WINDOW_MS:20}
+    min-window-ms: ${BBO_QUERY_MIN_WINDOW_MS:2}
+    max-window-ms: ${BBO_QUERY_MAX_WINDOW_MS:200}
+    default-limit: ${BBO_QUERY_DEFAULT_LIMIT:100}
+    max-limit: ${BBO_QUERY_MAX_LIMIT:1000}
+    timeout-ms: ${BBO_QUERY_TIMEOUT_MS:20}
+    enable-cache: ${BBO_QUERY_ENABLE_CACHE:false}
+    cache-ttl-ms: ${BBO_QUERY_CACHE_TTL_MS:100}
+    rate-limit-per-second: ${BBO_QUERY_RATE_LIMIT_PER_SECOND:1000}

@@ -2,7 +2,6 @@ package com.example.bbo.ingestion.store;
 
 import com.example.bbo.config.BboProperties;
 import com.example.bbo.ingestion.model.BboTick;
-import com.influxdb.client.domain.WritePrecision;
 import com.influxdb.client.write.Point;
 import org.springframework.stereotype.Component;
 
@@ -23,8 +22,7 @@ public class InfluxPointMapper {
                 .addField("ask_price", tick.askPrice())
                 .addField("ask_qty", tick.askQty())
                 .addField("update_id", tick.updateId())
-                .addField("binance_time", tick.binanceTimeMs())
-                .addField("received_time", tick.receivedTimeNs())
-                .time(tick.receivedTimeNs(), WritePrecision.NS);
+                .addField("received_time", tick.receivedTimeMs())
+                .time(tick.receivedTimeMs(), com.influxdb.client.domain.WritePrecision.MS);
     }
 }

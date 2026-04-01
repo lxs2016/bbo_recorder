@@ -18,6 +18,7 @@ public class BboProperties {
     private Ingestion ingestion = new Ingestion();
     private Security security = new Security();
     private Subscription subscription = new Subscription();
+    private Query query = new Query();
 
     public Binance getBinance() {
         return binance;
@@ -57,6 +58,14 @@ public class BboProperties {
 
     public void setSubscription(Subscription subscription) {
         this.subscription = subscription;
+    }
+
+    public Query getQuery() {
+        return query;
+    }
+
+    public void setQuery(Query query) {
+        this.query = query;
     }
 
     public static class Binance {
@@ -346,6 +355,106 @@ public class BboProperties {
 
         public void setWsMaxRetriesPerMinute(int wsMaxRetriesPerMinute) {
             this.wsMaxRetriesPerMinute = wsMaxRetriesPerMinute;
+        }
+    }
+
+    public static class Query {
+        @Min(2)
+        @Max(1000)
+        private int defaultWindowMs = 20;
+        @Min(1)
+        @Max(1000)
+        private int minWindowMs = 2;
+        @Min(2)
+        @Max(5000)
+        private int maxWindowMs = 200;
+        @Min(1)
+        @Max(10_000)
+        private int defaultLimit = 100;
+        @Min(1)
+        @Max(100_000)
+        private int maxLimit = 1000;
+        @Min(1)
+        @Max(60_000)
+        private int timeoutMs = 20;
+        private boolean enableCache = false;
+        @Min(1)
+        @Max(60_000)
+        private int cacheTtlMs = 100;
+        @Min(1)
+        @Max(10_000)
+        private int rateLimitPerSecond = 1000;
+
+        public int getDefaultWindowMs() {
+            return defaultWindowMs;
+        }
+
+        public void setDefaultWindowMs(int defaultWindowMs) {
+            this.defaultWindowMs = defaultWindowMs;
+        }
+
+        public int getMinWindowMs() {
+            return minWindowMs;
+        }
+
+        public void setMinWindowMs(int minWindowMs) {
+            this.minWindowMs = minWindowMs;
+        }
+
+        public int getMaxWindowMs() {
+            return maxWindowMs;
+        }
+
+        public void setMaxWindowMs(int maxWindowMs) {
+            this.maxWindowMs = maxWindowMs;
+        }
+
+        public int getDefaultLimit() {
+            return defaultLimit;
+        }
+
+        public void setDefaultLimit(int defaultLimit) {
+            this.defaultLimit = defaultLimit;
+        }
+
+        public int getMaxLimit() {
+            return maxLimit;
+        }
+
+        public void setMaxLimit(int maxLimit) {
+            this.maxLimit = maxLimit;
+        }
+
+        public int getTimeoutMs() {
+            return timeoutMs;
+        }
+
+        public void setTimeoutMs(int timeoutMs) {
+            this.timeoutMs = timeoutMs;
+        }
+
+        public boolean isEnableCache() {
+            return enableCache;
+        }
+
+        public void setEnableCache(boolean enableCache) {
+            this.enableCache = enableCache;
+        }
+
+        public int getCacheTtlMs() {
+            return cacheTtlMs;
+        }
+
+        public void setCacheTtlMs(int cacheTtlMs) {
+            this.cacheTtlMs = cacheTtlMs;
+        }
+
+        public int getRateLimitPerSecond() {
+            return rateLimitPerSecond;
+        }
+
+        public void setRateLimitPerSecond(int rateLimitPerSecond) {
+            this.rateLimitPerSecond = rateLimitPerSecond;
         }
     }
 }
