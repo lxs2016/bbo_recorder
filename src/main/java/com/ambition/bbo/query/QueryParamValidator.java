@@ -19,7 +19,7 @@ public class QueryParamValidator {
             throw new IllegalArgumentException("symbol is required");
         }
         String normalizedSymbol = symbol.trim().toUpperCase(Locale.ROOT);
-        if (!normalizedSymbol.matches("^[A-Z0-9]{5,20}$")) {
+        if (!normalizedSymbol.matches("^[A-Z0-9]{4,20}$")) {
             throw new IllegalArgumentException("symbol format is invalid");
         }
 
