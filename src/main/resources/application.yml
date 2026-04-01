@@ -62,3 +62,4 @@ bbo:
     enable-cache: ${BBO_QUERY_ENABLE_CACHE:false}
     cache-ttl-ms: ${BBO_QUERY_CACHE_TTL_MS:100}
     rate-limit-per-second: ${BBO_QUERY_RATE_LIMIT_PER_SECOND:1000}
+    async-threads: ${BBO_QUERY_ASYNC_THREADS:8}

@@ -12,9 +12,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -31,6 +34,7 @@ public class QueryService {
     private final Counter errorCount;
     private final Timer latency;
     private final DistributionSummary resultSize;
+    private final ExecutorService queryExecutor;
 
     public QueryService(
             BboProperties properties,
@@ -48,6 +52,7 @@ public class QueryService {
         this.errorCount = meterRegistry.counter("bbo.query.error.count");
         this.latency = meterRegistry.timer("bbo.query.latency");
         this.resultSize = DistributionSummary.builder("bbo.query.result.size").register(meterRegistry);
+        this.queryExecutor = Executors.newFixedThreadPool(properties.getQuery().getAsyncThreads());
     }
 
     public BboQueryResponse query(String symbol, long timestamp, Integer windowMs, Integer limit) {
@@ -66,7 +71,8 @@ public class QueryService {
             long stopMs = params.timestamp() + halfWindow;
 
             CompletableFuture<List<BboQueryRow>> future = CompletableFuture.supplyAsync(
-                    () -> repository.queryRange(params.symbol(), startMs, stopMs, params.limit())
+                    () -> repository.queryRange(params.symbol(), startMs, stopMs, params.limit()),
+                    queryExecutor
             );
 
             List<BboQueryRow> rows = future.orTimeout(timeoutMs, TimeUnit.MILLISECONDS).join();
@@ -111,5 +117,10 @@ public class QueryService {
                 row.askQty(),
                 row.updateId()
         );
+    }
+
+    @PreDestroy
+    void shutdown() {
+        queryExecutor.shutdownNow();
     }
 }

@@ -406,6 +406,9 @@ public class BboProperties {
         @Min(1)
         @Max(10_000)
         private int rateLimitPerSecond = 1000;
+        @Min(1)
+        @Max(256)
+        private int asyncThreads = 8;
 
         public int getDefaultWindowMs() {
             return defaultWindowMs;
@@ -477,6 +480,14 @@ public class BboProperties {
 
         public void setRateLimitPerSecond(int rateLimitPerSecond) {
             this.rateLimitPerSecond = rateLimitPerSecond;
+        }
+
+        public int getAsyncThreads() {
+            return asyncThreads;
+        }
+
+        public void setAsyncThreads(int asyncThreads) {
+            this.asyncThreads = asyncThreads;
         }
     }
 }
