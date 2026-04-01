@@ -133,6 +133,7 @@ public class BinanceWsConnection {
         private final Consumer<String> consumer;
         private final Consumer<String> disconnectConsumer;
         private final AtomicBoolean disconnectSignaled;
+        private final StringBuilder textBuffer = new StringBuilder(512);
 
         private SimpleListener(
                 int shardId,
@@ -156,8 +157,14 @@ public class BinanceWsConnection {
 
         @Override
         public java.util.concurrent.CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            if (last && consumer != null) {
-                consumer.accept(data.toString());
+            if (consumer == null) {
+                return WebSocket.Listener.super.onText(webSocket, data, last);
+            }
+            textBuffer.append(data);
+            if (last) {
+                String fullMessage = textBuffer.toString();
+                textBuffer.setLength(0);
+                consumer.accept(fullMessage);
             }
             return WebSocket.Listener.super.onText(webSocket, data, last);
         }
