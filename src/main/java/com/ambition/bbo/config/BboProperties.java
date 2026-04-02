@@ -306,6 +306,11 @@ public class BboProperties {
         @Min(0)
         @Max(5_000)
         private int wsCommandIntervalMs = 200;
+        /**
+         * Optional host-local IPs for outbound Binance WebSocket bind (multi-EIP / policy routing).
+         * When non-empty, shard {@code k} uses {@code addresses[floorMod(k, n)]}.
+         */
+        private List<String> wsLocalBindAddresses = new ArrayList<>();
 
         public boolean isAutoDiscoverEnabled() {
             return autoDiscoverEnabled;
@@ -377,6 +382,14 @@ public class BboProperties {
 
         public void setWsCommandIntervalMs(int wsCommandIntervalMs) {
             this.wsCommandIntervalMs = wsCommandIntervalMs;
+        }
+
+        public List<String> getWsLocalBindAddresses() {
+            return wsLocalBindAddresses;
+        }
+
+        public void setWsLocalBindAddresses(List<String> wsLocalBindAddresses) {
+            this.wsLocalBindAddresses = wsLocalBindAddresses != null ? wsLocalBindAddresses : new ArrayList<>();
         }
     }
 

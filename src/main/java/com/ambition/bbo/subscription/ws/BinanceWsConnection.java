@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -27,6 +28,8 @@ public class BinanceWsConnection {
     private final ObjectMapper objectMapper;
     private final Consumer<String> messageConsumer;
     private final Consumer<String> disconnectConsumer;
+    /** When non-null, outbound TCP bind address for this connection (multi-EIP / policy routing). */
+    private final InetAddress localBindAddress;
     private final AtomicLong commandId = new AtomicLong(1);
 
     private volatile WebSocket webSocket;
@@ -37,7 +40,8 @@ public class BinanceWsConnection {
             int shardId,
             ObjectMapper objectMapper,
             Consumer<String> messageConsumer,
-            Consumer<String> disconnectConsumer
+            Consumer<String> disconnectConsumer,
+            InetAddress localBindAddress
     ) {
         this.wsBaseUrl = wsBaseUrl;
         this.connectTimeoutMs = connectTimeoutMs;
@@ -45,6 +49,7 @@ public class BinanceWsConnection {
         this.objectMapper = objectMapper;
         this.messageConsumer = messageConsumer;
         this.disconnectConsumer = disconnectConsumer;
+        this.localBindAddress = localBindAddress;
     }
 
     public synchronized boolean connect() {
@@ -53,16 +58,15 @@ public class BinanceWsConnection {
         }
         try {
             String normalizedUrl = normalizeWsUrl(wsBaseUrl);
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofMillis(connectTimeoutMs))
-                    .build();
+            HttpClient client = newHttpClient(connectTimeoutMs, localBindAddress);
             AtomicBoolean disconnectSignaled = new AtomicBoolean(false);
             CompletableFuture<WebSocket> future = client.newWebSocketBuilder()
                     .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                     .buildAsync(URI.create(normalizedUrl),
                             new SimpleListener(shardId, normalizedUrl, messageConsumer, disconnectConsumer, disconnectSignaled));
             this.webSocket = future.get(connectTimeoutMs, TimeUnit.MILLISECONDS);
-            log.info("ws connected: shardId={}, url={}", shardId, normalizedUrl);
+            log.info("ws connected: shardId={}, url={}, localBind={}",
+                    shardId, normalizedUrl, localBindAddress != null ? localBindAddress.getHostAddress() : "default");
             return true;
         } catch (Exception ex) {
             log.warn("ws connect failed: shardId={}, reason={}", shardId, ex.getMessage());
@@ -117,6 +121,15 @@ public class BinanceWsConnection {
 
     private String toBookTickerStream(String symbol) {
         return symbol.toLowerCase(Locale.ROOT) + "@bookTicker";
+    }
+
+    static HttpClient newHttpClient(int connectTimeoutMs, InetAddress localBindAddress) {
+        HttpClient.Builder builder = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs));
+        if (localBindAddress != null) {
+            builder = builder.localAddress(localBindAddress);
+        }
+        return builder.build();
     }
 
     private String normalizeWsUrl(String baseUrl) {

@@ -45,13 +45,20 @@ bbo:
   subscription:
     auto-discover-enabled: ${BBO_SUBSCRIPTION_AUTO_DISCOVER_ENABLED:true}
     discover-interval-minutes: ${BBO_SUBSCRIPTION_DISCOVER_INTERVAL_MINUTES:30}
-    max-streams-per-connection: ${BBO_SUBSCRIPTION_MAX_STREAMS_PER_CONNECTION:512}
+    max-streams-per-connection: ${BBO_SUBSCRIPTION_MAX_STREAMS_PER_CONNECTION:400}
     ws-connect-timeout-ms: ${BBO_SUBSCRIPTION_WS_CONNECT_TIMEOUT_MS:5000}
     ws-reconnect-base-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_BASE_DELAY_MS:500}
     ws-reconnect-max-delay-ms: ${BBO_SUBSCRIPTION_WS_RECONNECT_MAX_DELAY_MS:10000}
     ws-max-retries-per-minute: ${BBO_SUBSCRIPTION_WS_MAX_RETRIES_PER_MINUTE:5}
     ws-command-batch-size: ${BBO_SUBSCRIPTION_WS_COMMAND_BATCH_SIZE:100}
     ws-command-interval-ms: ${BBO_SUBSCRIPTION_WS_COMMAND_INTERVAL_MS:200}
+    # Host-local IPs for per-shard WebSocket bind; empty = OS default source. Use for multi-EIP / policy routing.
+    # Override via YAML list or env: BBO_SUBSCRIPTION_WS_LOCAL_BIND_ADDRESSES_0, _1, ...
+    ws-local-bind-addresses: 
+      - 10.3.16.107
+      - 10.3.21.194
+      - 10.3.26.57
+      - 10.3.28.184
   query:
     default-window-ms: ${BBO_QUERY_DEFAULT_WINDOW_MS:20}
     min-window-ms: ${BBO_QUERY_MIN_WINDOW_MS:2}

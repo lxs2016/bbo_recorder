@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ public class WsConnectionManager {
     private final BboProperties properties;
     private final SubscriptionRegistry registry;
     private final WsShardPlanner shardPlanner;
+    private final WsLocalBindAddresses wsLocalBindAddresses;
     private final ObjectMapper objectMapper;
     private final IngestionOrchestrator ingestionOrchestrator;
     private final Map<Integer, BinanceWsConnection> connections = new ConcurrentHashMap<>();
@@ -36,12 +38,14 @@ public class WsConnectionManager {
             BboProperties properties,
             SubscriptionRegistry registry,
             WsShardPlanner shardPlanner,
+            WsLocalBindAddresses wsLocalBindAddresses,
             ObjectMapper objectMapper,
             IngestionOrchestrator ingestionOrchestrator
     ) {
         this.properties = properties;
         this.registry = registry;
         this.shardPlanner = shardPlanner;
+        this.wsLocalBindAddresses = wsLocalBindAddresses;
         this.objectMapper = objectMapper;
         this.ingestionOrchestrator = ingestionOrchestrator;
     }
@@ -224,14 +228,17 @@ public class WsConnectionManager {
     }
 
     private BinanceWsConnection newConnection(int shardId) {
-        log.info("ws connection creating: shardId={}", shardId);
+        InetAddress localBind = wsLocalBindAddresses.forShard(shardId).orElse(null);
+        log.info("ws connection creating: shardId={}, localBind={}",
+                shardId, localBind != null ? localBind.getHostAddress() : "default");
         BinanceWsConnection connection = new BinanceWsConnection(
                 properties.getBinance().getWsBaseUrl(),
                 properties.getSubscription().getWsConnectTimeoutMs(),
                 shardId,
                 objectMapper,
                 ingestionOrchestrator::onRawMessage,
-                reason -> triggerReconnect(shardId, reason)
+                reason -> triggerReconnect(shardId, reason),
+                localBind
         );
         if (!connection.connect()) {
             log.warn("ws shard connect failed: shardId={}", shardId);
