@@ -32,8 +32,9 @@ bbo:
     gzip-enabled: ${BBO_INFLUX_GZIP_ENABLED:true}
   ingestion:
     batch-size: ${BBO_INGESTION_BATCH_SIZE:1000}
-    flush-interval-ms: ${BBO_INGESTION_FLUSH_INTERVAL_MS:200}
-    queue-capacity: ${BBO_INGESTION_QUEUE_CAPACITY:50000}
+    # Faster flush + larger queue reduce offer() drops when many combined streams exceed single-writer throughput.
+    flush-interval-ms: ${BBO_INGESTION_FLUSH_INTERVAL_MS:100}
+    queue-capacity: ${BBO_INGESTION_QUEUE_CAPACITY:100000}
     dedup-ttl-ms: ${BBO_INGESTION_DEDUP_TTL_MS:60000}
     drop-on-overload: ${BBO_INGESTION_DROP_ON_OVERLOAD:true}
     write-timeout-ms: ${BBO_INGESTION_WRITE_TIMEOUT_MS:2000}
