@@ -93,7 +93,7 @@ public class IngestionOrchestrator {
     }
 
     public void flushNow() {
-        buffer.flush("manual");
+        buffer.flushBlocking("manual");
     }
 
     private void flushBatch(List<BboTick> batch) {

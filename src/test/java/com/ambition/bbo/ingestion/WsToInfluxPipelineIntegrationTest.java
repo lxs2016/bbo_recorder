@@ -28,12 +28,13 @@ class WsToInfluxPipelineIntegrationTest {
         InfluxBatchWriter writer = mock(InfluxBatchWriter.class);
         when(writer.writeBatch(anyList())).thenReturn(true);
 
+        BboBatchBuffer buffer = new BboBatchBuffer(properties, new SimpleMeterRegistry());
         IngestionOrchestrator orchestrator = new IngestionOrchestrator(
                 new BookTickerDecoder(new ObjectMapper()),
                 new EventValidator(),
                 new BboTickMapper(),
                 new UpdateIdDeduplicator(properties),
-                new BboBatchBuffer(properties, new SimpleMeterRegistry()),
+                buffer,
                 writer,
                 new SimpleMeterRegistry()
         );
@@ -47,5 +48,7 @@ class WsToInfluxPipelineIntegrationTest {
         orchestrator.flushNow();
 
         verify(writer, times(1)).writeBatch(anyList());
+
+        buffer.shutdown();
     }
 }

@@ -26,7 +26,11 @@ class BboBatchBufferTest {
         buffer.add(new BboTick("BTCUSDT", 1, 1, 2, 1, 1, 1));
         buffer.add(new BboTick("ETHUSDT", 1, 1, 2, 1, 2, 1));
 
+        buffer.flushBlocking("test");
+
         assertEquals(1, flushed.size());
         assertEquals(2, flushed.getFirst().size());
+
+        buffer.shutdown();
     }
 }
